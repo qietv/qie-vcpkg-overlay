@@ -1,0 +1,8 @@
+{
+  "name": "qiemedia-demuxer-dvd",
+  "version": "1.0.275.0",
+  "description": "QieMedia DVD Demuxer Dependencies",
+  "dependencies": [
+    "libdvdnav"
+  ]
+}

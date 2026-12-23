@@ -1,0 +1,8 @@
+{
+  "name": "qiemedia-demuxer-bd",
+  "version": "1.0.275.0",
+  "description": "QieMedia Blu-ray Demuxer Dependencies",
+  "dependencies": [
+    "libbluray"
+  ]
+}

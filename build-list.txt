@@ -1,1 +1,3 @@
 ﻿qiemedia: arm64-windows-unicrt x64-windows-unicrt x86-windows-unicrt
+qiemedia-demuxer-bd: arm64-windows-static x64-windows-static x86-windows-static
+qiemedia-demuxer-dvd: arm64-windows-static x64-windows-static x86-windows-static

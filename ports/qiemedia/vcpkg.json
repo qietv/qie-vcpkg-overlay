@@ -1,6 +1,6 @@
 {
   "name": "qiemedia",
-  "version": "1.0.151.0",
+  "version": "1.0.275.0",
   "description": "QieMedia Dependencies",
   "dependencies": [
     {
@@ -13,8 +13,6 @@
     },
     "jsoncpp",
     "soundtouch",
-    "libdvdnav",
-    "libbluray",
     "libsmb2"
   ]
 }
