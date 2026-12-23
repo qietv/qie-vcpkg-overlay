@@ -8,7 +8,7 @@ env:
 
 jobs:
   prepare:
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: windows-latest
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
     steps:
@@ -93,10 +93,9 @@ jobs:
     - name: Bootstrap vcpkg
       run: ./vcpkg/bootstrap-vcpkg.bat
     - name: Build
-      shell: cmd
       env:
         PACKAGE_SPECS: ${{ matrix.specs }}
-      run: call vcpkg-install-package.cmd %PACKAGE_SPECS%
+      run: cmd /d /c 'call .\vcpkg-install-package.cmd %PACKAGE_SPECS%'
     - name: Compress
       run: |
         $Archive = "Output\$env:ARTIFACT_NAME.7z"
