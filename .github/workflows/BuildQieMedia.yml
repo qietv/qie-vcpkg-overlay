@@ -3,25 +3,113 @@
 on:
   workflow_dispatch:
 
+env:
+  POWERSHELL_TELEMETRY_OPTOUT: 1
+
 jobs:
-  build:
+  prepare:
     runs-on: [self-hosted, Windows, X64]
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+    - uses: actions/checkout@v6
+    - name: Prepare build matrix
+      id: list
+      run: |
+        if (!(Test-Path -LiteralPath build-list.txt))
+        {
+            Write-Host 'No build-list.txt found. Skipping builds.'
+            return
+        }
+
+        $Lines = @(Get-Content build-list.txt -Encoding UTF8 |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ -and !$_.StartsWith('#') })
+        if (!$Lines.Count)
+        {
+            throw 'No overlay ports selected.'
+        }
+
+        $DefaultTriplets = @(
+            'arm64-windows-unicrt'
+            'x64-windows-unicrt'
+            'x86-windows-unicrt')
+        $NamePattern = '^[a-z0-9]+(-[a-z0-9]+)*$'
+        $Packages = [ordered]@{}
+        foreach ($Line in $Lines)
+        {
+            $Port, $Targets = $Line -split '\s*:\s*', 2
+            $PortPath = "ports\$Port"
+            if ($Port -cnotmatch $NamePattern -or
+                !(Test-Path "$PortPath\portfile.cmake" -PathType Leaf) -or
+                (!(Test-Path "$PortPath\vcpkg.json" -PathType Leaf) -and
+                    !(Test-Path "$PortPath\CONTROL" -PathType Leaf)))
+            {
+                throw "Invalid overlay port: $Port"
+            }
+            $Triplets = $DefaultTriplets
+            if ($null -ne $Targets)
+            {
+                $Triplets = $Targets -split '\s+'
+            }
+            foreach ($Triplet in $Triplets)
+            {
+                if ($Triplet -cnotmatch $NamePattern)
+                {
+                    throw "Invalid triplet for ${Port}: '$Triplet'"
+                }
+                $Packages[$Port] += @("${Port}:$Triplet")
+            }
+        }
+
+        $Builds = foreach ($Entry in $Packages.GetEnumerator())
+        {
+            $Specs = $Entry.Value | Select-Object -Unique
+            @{ port = $Entry.Key; specs = $Specs -join ' ' }
+        }
+        $Matrix = @{ include = @($Builds) }
+        $Json = ConvertTo-Json -InputObject $Matrix -Compress
+        "matrix=$Json" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+  build:
+    name: Build ${{ matrix.port }}
+    needs: prepare
+    if: ${{ needs.prepare.outputs.matrix != '' }}
+    runs-on: [self-hosted, Windows, X64]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     env:
-      POWERSHELL_TELEMETRY_OPTOUT: 1
+      QIE_VCPKG_OUTPUT: ${{ github.workspace }}\Output
+      ARTIFACT_NAME: >-
+        ${{ matrix.port == 'qiemedia' && 'QieMedia' || matrix.port }}.Packages
     steps:
     - uses: actions/checkout@v6
       with:
         submodules: 'recursive'
     - uses: microsoft/setup-msbuild@v3
+    - name: Apply patches
+      run: ./apply-patches.cmd
+    - name: Bootstrap vcpkg
+      run: ./vcpkg/bootstrap-vcpkg.bat
     - name: Build
-      run: ./onekey-build-qiemedia.cmd
+      shell: cmd
+      env:
+        PACKAGE_SPECS: ${{ matrix.specs }}
+      run: call vcpkg-install-package.cmd %PACKAGE_SPECS%
     - name: Compress
       run: |
-        Remove-Item Output\QieMedia.Packages.7z -Force -ErrorAction SilentlyContinue
-        & "$env:ProgramFiles\7-Zip\7z.exe" a -t7z -m0=LZMA2 -mx=9 -md=256m -mfb=256 -ms=on Output\QieMedia.Packages.7z Output\installed\*
+        $Archive = "Output\$env:ARTIFACT_NAME.7z"
+        if (Test-Path -LiteralPath $Archive)
+        {
+            Remove-Item -LiteralPath $Archive -Force
+        }
+        & "$env:ProgramFiles\7-Zip\7z.exe" a -t7z -m0=LZMA2 -mx=9 `
+            -md=256m -mfb=256 -ms=on $Archive Output\installed\*
     - uses: actions/upload-artifact@v7
       with:
-        name: QieMedia.Packages
-        path: Output\QieMedia.Packages.7z
+        name: ${{ env.ARTIFACT_NAME }}
+        path: Output\${{ env.ARTIFACT_NAME }}.7z
+        if-no-files-found: error
         compression-level: 0
         retention-days: 0

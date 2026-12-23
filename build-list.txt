@@ -1,0 +1,1 @@
+﻿qiemedia: arm64-windows-unicrt x64-windows-unicrt x86-windows-unicrt
