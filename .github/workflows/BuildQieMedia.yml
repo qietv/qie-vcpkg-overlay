@@ -75,7 +75,8 @@ jobs:
     name: Build ${{ matrix.port }}
     needs: prepare
     if: ${{ needs.prepare.outputs.matrix != '' }}
-    runs-on: [self-hosted, Windows, X64]
+    #runs-on: [self-hosted, Windows, X64]
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
